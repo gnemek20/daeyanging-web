@@ -14,6 +14,8 @@
     SMTP_USER   보내는 계정(기본 hyunwoo.kim@daeyanging.com)
     SMTP_HOST   기본 smtppro.zoho.com · SMTP_PORT 기본 465(SSL)
     MAIL_TO     문의를 받을 주소(쉼표로 여러 개, 기본 SMTP_USER)
+    MAIL_COPY   문의 메일을 똑같이(첨부 포함) 한 통씩 따로 받을 바깥 주소(쉼표로 여러 개, 없으면 안 보냄).
+                Gmail 등 바깥 메일함이라 자동 메일처럼 Brevo 로 보낸다. 실패해도 문의 접수에는 영향 없음
     DASHBOARD_EMAILS  대시보드에 들어올 수 있는 주소(쉼표로 여러 개) — 저장소가 공개라 여기에만 둔다
     DB_PATH     SQLite 파일(기본 /data/daeyanging.db, 서버의 ./data 를 /data 로 붙임)
     BREVO_SMTP_LOGIN / BREVO_SMTP_KEY  바깥으로 가는 자동 메일(접수 확인 · 대시보드 인증번호)을 보낼 Brevo SMTP.
@@ -54,6 +56,7 @@ SMTP_USER = os.environ.get("SMTP_USER", "hyunwoo.kim@daeyanging.com")
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtppro.zoho.com")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
 MAIL_TO = [a.strip() for a in os.environ.get("MAIL_TO", SMTP_USER).split(",") if a.strip()]
+MAIL_COPY = [a.strip() for a in os.environ.get("MAIL_COPY", "").split(",") if a.strip()]
 MAIL_DUMP_DIR = os.environ.get("MAIL_DUMP_DIR", "")
 # 바깥으로 가는 자동 메일(접수 확인 · 대시보드 인증번호)은 Brevo SMTP 로. 키가 없으면 Zoho 로 보낸다.
 BREVO_SMTP_HOST = os.environ.get("BREVO_SMTP_HOST", "smtp-relay.brevo.com")
@@ -165,12 +168,14 @@ def new_message() -> EmailMessage:
     return msg
 
 
-def build_message(q: Inquiry, ref: str = "", mode: str = "", files: list[Attachment] | None = None) -> EmailMessage:
+def build_message(
+    q: Inquiry, ref: str = "", mode: str = "", files: list[Attachment] | None = None, to: list[str] | None = None
+) -> EmailMessage:
     files = files or []
     msg = new_message()
     msg["Subject"] = f"{'[첫 창업 문의]' if q.first_time else '[홈페이지 문의]'} {q.name}" + (f" · {ref}" if ref else "")
     msg["From"] = formataddr((SENDER_NAME, SMTP_USER))
-    msg["To"] = ", ".join(MAIL_TO)
+    msg["To"] = ", ".join(to or MAIL_TO)
     user, _, domain = q.email.partition("@")
     msg["Reply-To"] = Address(display_name=q.name, username=user, domain=domain)
     meta = [("성함 / 회사명", q.name), ("이메일", q.email)]
@@ -289,6 +294,15 @@ def send_auto(msg: EmailMessage, what: str) -> None:
         log.info("%s mail sent via zoho (fallback)", what)
 
 
+def send_copies(q: Inquiry, ref: str = "", mode: str = "", files: list[Attachment] | None = None) -> None:
+    """MAIL_COPY 주소마다 문의 메일을 똑같이(제목·본문·첨부·답장 주소) 한 통씩. 실패해도 로그만 남긴다."""
+    for addr in MAIL_COPY:
+        try:
+            send_auto(build_message(q, ref, mode, files, to=[addr]), f"inquiry copy {ref}".strip())
+        except Exception as err:  # noqa: BLE001
+            log.error("inquiry copy mail failed (ref=%s): %s: %s", ref, type(err).__name__, err)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -318,6 +332,7 @@ def create_inquiry(q: Inquiry, x_api_key: Annotated[str | None, Header()] = None
         record_inquiry(q, mailed=False)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "mail failed") from None
     log.info("inquiry mail sent (ip=%s)", q.client_ip)
+    send_copies(q)
     record_inquiry(q, mailed=True)
     return {"ok": True}
 
@@ -383,6 +398,7 @@ def create_inquiry_v2(
     except Exception as err:  # noqa: BLE001 — 원인은 로그에만 남기고 사이트에는 실패만 알린다
         log.error("inquiry mail failed (ip=%s, ref=%s): %s: %s", q.client_ip, ref, type(err).__name__, err)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "mail failed") from None
+    send_copies(q, ref, mode, attachments)
     # 접수 확인 메일: 실패해도 문의는 접수된 것으로 본다
     try:
         send_auto(build_receipt(q.email, ref), f"receipt {ref}")
