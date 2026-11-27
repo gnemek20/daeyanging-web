@@ -21,12 +21,14 @@ const Gallery = () => {
   const dlg = useRef<HTMLDialogElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
   const swipe = useRef<number | null>(null)
+  const byPointer = useRef(false) // 마우스·손가락으로 열었는지(닫을 때 사진에 초점 테두리를 남기지 않게)
 
   const items = filter === 'all' ? GALLERY : GALLERY.filter((g) => g.tags.includes(filter))
   const cur = items[Math.min(open, items.length - 1)]
   const go = (d: number) => setOpen((i) => (i + d + items.length) % items.length)
 
-  const show = (i: number) => {
+  const show = (i: number, e?: React.MouseEvent) => {
+    byPointer.current = (e?.detail ?? 0) > 0 // 키보드(Enter·Space)로 누르면 0
     setOpen(i)
     dlg.current?.showModal()
     // 처음 초점은 닫기 단추(맨 앞 링크 '문의하기'에 초점 테두리가 생기지 않게)
@@ -76,12 +78,12 @@ const Gallery = () => {
                   {g.title}
                 </span>
                 {/* 사진 전체가 크게 보기 단추(휴대폰은 이것만). 마우스가 있는 화면은 올리면 아래 두 단추가 뜬다 */}
-                <button type="button" className="gal__open" onClick={() => show(i)} aria-label={`${g.title} 크게 보기`} />
+                <button type="button" className="gal__open" onClick={(e) => show(i, e)} aria-label={`${g.title} 크게 보기`} />
                 <div className="gal__hover">
                   <Link href={askHref(g.id)} className="gal__act gal__act--ask">
                     이런 지퍼 문의하기 <span aria-hidden="true">→</span>
                   </Link>
-                  <button type="button" className="gal__act" onClick={() => show(i)} tabIndex={-1}>
+                  <button type="button" className="gal__act" onClick={(e) => show(i, e)} tabIndex={-1}>
                     자세히 보기
                   </button>
                 </div>
@@ -98,6 +100,10 @@ const Gallery = () => {
         onClick={(e) => {
           // 사진·버튼 밖(어두운 바탕)을 누르면 닫는다
           if (e.target === e.currentTarget) e.currentTarget.close()
+        }}
+        onClose={() => {
+          // 닫으면 브라우저가 누른 사진으로 초점을 돌려준다. 마우스로 열었다면 그 초점을 풀어 테두리가 남지 않게
+          if (byPointer.current) requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.blur())
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') go(1)

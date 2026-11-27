@@ -4064,7 +4064,8 @@ select {
     pointer-events: none;
     transition: opacity 200ms ease;
   }
-  .gal__tile:is(:hover, :focus-within) .gal__hover {
+  /* 마우스를 올렸을 때만. 초점으로는 키보드(Tab)로 안의 단추에 들어왔을 때만 연다(크게 보기를 닫아 돌아온 초점에는 안 뜬다) */
+  .gal__tile:is(:hover, :has(.gal__act:focus-visible)) .gal__hover {
     opacity: 1;
     .gal__act {
       pointer-events: auto;
