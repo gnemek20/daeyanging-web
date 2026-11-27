@@ -198,7 +198,7 @@ const NaverMap = () => {
       </div>
       {CLIENT_ID && state !== 'waiting' && (
         <Script
-          src={`https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=${CLIENT_ID}`}
+          src={`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${CLIENT_ID}`}
           onReady={initMap}
           onError={() => setState('error')}
         />
