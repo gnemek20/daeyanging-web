@@ -1,7 +1,10 @@
 'use client'
 
+import Image from 'next/image'
+import { useSearchParams } from 'next/navigation'
 import { startTransition, useActionState, useState } from 'react'
 import { sendInquiry, type InquiryState } from '@/app/actions/inquiry'
+import { GALLERY, tagLabel, type GalleryItem } from '@/lib/gallery'
 import Picker from './Picker'
 import { ANSWER_MAX, CHOICES, FILES_MAX, FILES_MAX_TOTAL, FILE_ACCEPT, MODES, TEXTS, UNDECIDED, fileAllowed, findMissing, formatBytes, type Mode } from '@/lib/inquiryForm'
 import { PULLS, ZIPPER_ASSET_V } from '@/lib/zipperSpec'
@@ -89,8 +92,51 @@ const focusField = (form: HTMLFormElement, name: string) => {
 // 좁은 화면의 선택지 열 수: 짧은 말(3자 이하)이 5개 이하면 한 줄에 다 놓고, 아니면 3열(남는 칸이 덜 생기게)
 const mobileCols = (opts: string[]) => (opts.length <= 5 && opts.every((o) => o.length <= 3) ? opts.length : 3)
 
-const ContactForm = ({ email }: { email: string }) => {
+// 제품 화면의 "이런 지퍼 문의하기"로 왔을 때(/contact?ref=<사진 id>) 폼 맨 위에 붙는 참고 제품 카드.
+// 보낼 때 이 사진이 첨부 파일로 함께 가고, 메일 본문 맨 앞에 참고 제품이 적힌다(app/actions/inquiry.ts).
+const RefCard = ({ item, onRemove }: { item: GalleryItem; onRemove: () => void }) => (
+  <div className="refp" role="group" aria-label="참고 제품">
+    <div className="refp__img">
+      <Image src={item.photo.src} alt={item.photo.alt} fill sizes="120px" placeholder="blur" />
+    </div>
+    <div className="refp__body">
+      <p className="refp__k">참고 제품</p>
+      <p className="refp__t">{item.title}</p>
+      <p className="refp__s">
+        <span className="refp__tag">{item.tags.map(tagLabel).join(' · ')}</span>이 지퍼를 바탕으로 문의합니다. 사진이 첨부 파일로 함께 보내집니다.
+      </p>
+    </div>
+    <button type="button" className="refp__x" onClick={onRemove} aria-label="참고 제품 빼기">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </button>
+    <input type="hidden" name="ref" value={item.id} />
+  </div>
+)
+
+// 참고 제품 사진을 첨부 파일로(사이트 화면용 사진 그대로). 못 받으면 사진 없이 본문 표시만
+const refFile = async (item: GalleryItem): Promise<File | null> => {
+  try {
+    const res = await fetch(item.photo.src.src)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    return new File([blob], `참고제품-${item.id}.jpg`, { type: blob.type || 'image/jpeg' })
+  } catch {
+    return null
+  }
+}
+
+// 주소의 ?ref= 를 읽는 바깥 껍데기(정적 페이지라 Suspense 안에서만 읽는다 — components/Contact.tsx)
+export const ContactFormWithRef = ({ email }: { email: string }) => {
+  const ref = useSearchParams().get('ref')
+  return <ContactForm key={ref ?? ''} email={email} refId={ref} />
+}
+
+const ContactForm = ({ email, refId = null }: { email: string; refId?: string | null }) => {
   const [state, action, pending] = useActionState(sendInquiry, INITIAL)
+  const [refItem, setRefItem] = useState<GalleryItem | undefined>(() => GALLERY.find((g) => g.id === refId))
+  const [sending, setSending] = useState(false)
   const f = state.fields
   const [mode, setMode] = useState<Mode>(f?.mode ?? 'form')
   const [answers, setAnswers] = useState<Record<string, string>>(f?.answers ?? {})
@@ -109,6 +155,7 @@ const ContactForm = ({ email }: { email: string }) => {
     setBad(state.status === 'invalid' ? (state.missing ?? null) : null)
     setBadMsg('')
     if (state.status === 'sent') {
+      setRefItem(undefined)
       setAnswers({})
       setFiles([])
       setFileErr('')
@@ -152,8 +199,9 @@ const ContactForm = ({ email }: { email: string }) => {
 
   // 자바스크립트가 있으면 직접 보낸다 — React 의 자동 폼 초기화를 건너뛰어, 실패해도 고른 상태·첨부가 그대로 남는다.
   // 첨부는 상태에 모아 둔 파일로 바꿔 싣는다. (자바스크립트가 없으면 action 으로 일반 전송)
-  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (sending) return
     const data = new FormData(e.currentTarget)
     // 필수 항목이 비어 있으면 보내지 않고 그 칸을 강조해 초점을 옮긴다
     const miss = findMissing((n) => String(data.get(n) ?? ''), mode)
@@ -166,6 +214,12 @@ const ContactForm = ({ email }: { email: string }) => {
     setBad(null)
     data.delete('files')
     files.forEach((file) => data.append('files', file, file.name))
+    if (refItem && files.length < FILES_MAX) {
+      setSending(true)
+      const file = await refFile(refItem)
+      setSending(false)
+      if (file && total + file.size <= FILES_MAX_TOTAL) data.append('files', file, file.name)
+    }
     startTransition(() => action(data))
   }
 
@@ -186,6 +240,8 @@ const ContactForm = ({ email }: { email: string }) => {
           <input name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
         </label>
       </div>
+
+      {refItem && <RefCard item={refItem} onRemove={() => setRefItem(undefined)} />}
 
       <div className="mode" role="radiogroup" aria-label="작성 방식">
         {MODES.map((m) => (
@@ -356,8 +412,8 @@ const ContactForm = ({ email }: { email: string }) => {
         )}
       </div>
 
-      <button className="btn btn--ink form__send" type="submit" disabled={pending}>
-        {pending ? '보내는 중…' : '문의 보내기'}
+      <button className="btn btn--ink form__send" type="submit" disabled={pending || sending}>
+        {pending || sending ? '보내는 중…' : '문의 보내기'}
       </button>
       <p className="form__note" role="status" aria-live="polite">
         {bad && badMsg ? (

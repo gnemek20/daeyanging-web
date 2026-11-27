@@ -7,9 +7,13 @@ import { GALLERY, GALLERY_TAGS, tagLabel, type GalleryTag } from '@/lib/gallery'
 import { PHOTO_QUALITY } from '@/lib/photos'
 
 // 제품 화면의 사진 갤러리: 종류별로 걸러 보고, 누르면 크게(앞뒤 넘기기 · 화살표 키 · 밀어 넘기기).
+// 마우스가 있는 화면에서는 사진에 올리면 연한 막과 함께 "이런 지퍼 문의하기 · 자세히 보기"가 뜬다.
 // 크게 보기는 <dialog> 의 모달이라 Esc 로 닫히고, 닫으면 누른 사진으로 초점이 돌아간다.
 
 type Filter = 'all' | GalleryTag
+
+// "이런 지퍼 문의하기": 상담 문의 폼에 이 사진이 참고 제품으로 붙는다(components/ContactForm.tsx)
+const askHref = (id: string) => `/contact?ref=${encodeURIComponent(id)}`
 
 const Gallery = () => {
   const [filter, setFilter] = useState<Filter>('all')
@@ -59,7 +63,7 @@ const Gallery = () => {
         <ul className="gal__grid">
           {items.map((g, i) => (
             <li key={g.id} className="gal__item" data-tall={g.tall || undefined}>
-              <button type="button" className="gal__tile" onClick={() => show(i)} aria-label={`${g.title} 크게 보기`}>
+              <div className="gal__tile">
                 <Image
                   src={g.photo.src}
                   alt={g.photo.alt}
@@ -71,7 +75,17 @@ const Gallery = () => {
                 <span className="gal__cap" aria-hidden="true">
                   {g.title}
                 </span>
-              </button>
+                {/* 사진 전체가 크게 보기 단추(휴대폰은 이것만). 마우스가 있는 화면은 올리면 아래 두 단추가 뜬다 */}
+                <button type="button" className="gal__open" onClick={() => show(i)} aria-label={`${g.title} 크게 보기`} />
+                <div className="gal__hover">
+                  <Link href={askHref(g.id)} className="gal__act gal__act--ask">
+                    이런 지퍼 문의하기 <span aria-hidden="true">→</span>
+                  </Link>
+                  <button type="button" className="gal__act" onClick={() => show(i)} tabIndex={-1}>
+                    자세히 보기
+                  </button>
+                </div>
+              </div>
             </li>
           ))}
         </ul>
@@ -118,7 +132,7 @@ const Gallery = () => {
               </p>
               <p className="gal__title">{cur.title}</p>
               <p className="gal__kind">{cur.tags.map(tagLabel).join(' · ')}</p>
-              <Link href="/contact" className="gal__cta">
+              <Link href={askHref(cur.id)} className="gal__cta">
                 이런 지퍼 문의하기 <span aria-hidden="true">→</span>
               </Link>
             </figcaption>

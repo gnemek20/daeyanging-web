@@ -1,4 +1,5 @@
-import ContactForm from './ContactForm'
+import { Suspense } from 'react'
+import ContactForm, { ContactFormWithRef } from './ContactForm'
 import { SITE } from '@/lib/site'
 
 // 서버 컴포넌트. 입력 폼만 클라이언트 컴포넌트다.
@@ -32,7 +33,10 @@ const Contact = () => {
           </dl>
         </div>
 
-        <ContactForm email={SITE.email} />
+        {/* 주소의 ?ref=(제품 화면 "이런 지퍼 문의하기")는 브라우저에서 읽는다. 읽기 전에는 참고 제품 없는 폼 그대로 */}
+        <Suspense fallback={<ContactForm email={SITE.email} />}>
+          <ContactFormWithRef email={SITE.email} />
+        </Suspense>
       </div>
     </section>
   )

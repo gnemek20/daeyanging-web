@@ -1,5 +1,6 @@
 // 제품 화면의 사진 갤러리: 실제로 만든 지퍼·부자재 사진과 분류.
-// 사진을 더 넣으려면 public/images 에 파일을 두고 lib/photos.ts 에 등록한 뒤 아래 GALLERY 에 한 줄 더하면 된다.
+// 사진을 더 넣으려면 깨끗한 원본을 비공개 원본 폴더에 두고 scripts/watermark-photos.py 로 두 벌(assets/photos ·
+// public/images)을 만든 뒤 lib/photos.ts 에 등록하고 아래 GALLERY 에 한 줄 더하면 된다.
 import { PHOTOS, type Photo } from './photos'
 
 // 종류는 넷만: 콘실·방수 코일은 나일론, 슬라이더·손잡이·테이프 인쇄는 부자재로 묶는다

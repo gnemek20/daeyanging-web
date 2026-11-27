@@ -1,6 +1,7 @@
 'use server'
 
 import { headers } from 'next/headers'
+import { GALLERY, tagLabel } from '@/lib/gallery'
 import { internalFetch } from '@/lib/internalApi'
 import {
   ANSWER_MAX,
@@ -18,7 +19,8 @@ import {
 
 // 상담 문의 폼 → 대양ING 백엔드 API(FastAPI, server/) → hyunwoo.kim@daeyanging.com 으로 메일(첨부 포함),
 // 보낸 분께는 같은 계정으로 접수 확인 메일.
-// 항목: 성함 / 회사명*, 이메일*, 작성 방식(mode: form | free), 사양(q_*), 문의 내용, 첨부(files)
+// 항목: 성함 / 회사명*, 이메일*, 작성 방식(mode: form | free), 사양(q_*), 문의 내용, 첨부(files),
+//       참고 제품(ref: 제품 화면 사진 id — "이런 지퍼 문의하기"로 온 문의. 본문 맨 앞에 적고, 사진은 폼이 첨부로 싣는다)
 // - 양식으로 작성: 성함·이메일·종류·슬라이더·호수가 있어야 한다. 사양을 정리해 본문 맨 앞에 붙인다.
 // - 자유롭게 작성: 성함·이메일·문의 내용이 있어야 한다.
 // API 는 iwinv 의 전용 내부 네트워크에만 있다. 서버 실행 환경변수(prod.env, 저장소에 없음):
@@ -107,10 +109,18 @@ export async function sendInquiry(_prev: InquiryState, form: FormData): Promise<
     return { status: 'error', message: '일시적으로 접수할 수 없습니다. 아래 메일로 문의해 주세요.', fields }
   }
 
-  const message =
+  const body0 =
     mode === 'form'
       ? composeAnswers(answers) + (fields.message ? '\n\n— 추가 요청사항 —\n' + fields.message : '')
       : fields.message
+  const ref = GALLERY.find((g) => g.id === String(form.get('ref') ?? ''))
+  const refFile = ref && files.find((f) => f.name.startsWith('참고제품-'))
+  const message = ref
+    ? `■ 참고 제품: ${ref.title} (${ref.tags.map(tagLabel).join(' · ')})\n` +
+      `  홈페이지 제품 사진을 보고 "이런 지퍼 문의하기"로 보낸 문의입니다.` +
+      (refFile ? ` 사진은 첨부 파일 ${refFile.name} 입니다.` : '') +
+      `\n\n${body0}`
+    : body0
 
   const body = new FormData()
   body.set('name', fields.name)
