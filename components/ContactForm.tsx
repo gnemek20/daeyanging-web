@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
 import { startTransition, useActionState, useState } from 'react'
 import { sendInquiry, type InquiryState } from '@/app/actions/inquiry'
-import { GALLERY, tagLabel, type GalleryItem } from '@/lib/gallery'
+import { GALLERY, type GalleryItem } from '@/lib/gallery'
 import Picker from './Picker'
 import { ANSWER_MAX, CHOICES, FILES_MAX, FILES_MAX_TOTAL, FILE_ACCEPT, MODES, TEXTS, UNDECIDED, fileAllowed, findMissing, formatBytes, type Mode } from '@/lib/inquiryForm'
 import { PULLS, ZIPPER_ASSET_V } from '@/lib/zipperSpec'
@@ -94,6 +94,7 @@ const mobileCols = (opts: string[]) => (opts.length <= 5 && opts.every((o) => o.
 
 // 제품 화면의 "이런 지퍼 문의하기"로 왔을 때(/contact?ref=<사진 id>) 폼 맨 위에 붙는 참고 제품 카드.
 // 보낼 때 이 사진이 첨부 파일로 함께 가고, 메일 본문 맨 앞에 참고 제품이 적힌다(app/actions/inquiry.ts).
+// 사진으로 분명한 종류·슬라이더(lib/gallery.ts 의 pick)는 양식에 미리 골라 둔다.
 const RefCard = ({ item, onRemove }: { item: GalleryItem; onRemove: () => void }) => (
   <div className="refp" role="group" aria-label="참고 제품">
     <div className="refp__img">
@@ -102,13 +103,6 @@ const RefCard = ({ item, onRemove }: { item: GalleryItem; onRemove: () => void }
     <div className="refp__body">
       <p className="refp__k">참고 제품</p>
       <p className="refp__t">{item.title}</p>
-      <ul className="refp__tags" aria-label="종류">
-        {item.tags.map((t) => (
-          <li key={t} className="refp__tag">
-            {tagLabel(t)}
-          </li>
-        ))}
-      </ul>
     </div>
     <button type="button" className="refp__x" onClick={onRemove} aria-label="참고 제품 빼기">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -143,7 +137,7 @@ const ContactForm = ({ email, refId = null }: { email: string; refId?: string | 
   const [sending, setSending] = useState(false)
   const f = state.fields
   const [mode, setMode] = useState<Mode>(f?.mode ?? 'form')
-  const [answers, setAnswers] = useState<Record<string, string>>(f?.answers ?? {})
+  const [answers, setAnswers] = useState<Record<string, string>>(() => f?.answers ?? { ...refItem?.pick })
   const [files, setFiles] = useState<File[]>([])
   const [fileErr, setFileErr] = useState('')
   const [drag, setDrag] = useState(false)
@@ -245,7 +239,17 @@ const ContactForm = ({ email, refId = null }: { email: string; refId?: string | 
         </label>
       </div>
 
-      {refItem && <RefCard item={refItem} onRemove={() => setRefItem(undefined)} />}
+      {refItem && (
+        <RefCard
+          item={refItem}
+          onRemove={() => {
+            // 참고 제품을 빼면 미리 골라 둔 사양도 거둔다(직접 바꾼 칸은 그대로)
+            const pick: Record<string, string> = { ...refItem.pick }
+            setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([k, v]) => pick[k] !== v)))
+            setRefItem(undefined)
+          }}
+        />
+      )}
 
       <div className="mode" role="radiogroup" aria-label="작성 방식">
         {MODES.map((m) => (

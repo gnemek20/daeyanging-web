@@ -20,28 +20,32 @@ export type GalleryItem = {
   tags: GalleryTag[]
   // 세로 사진은 칸을 위아래로 두 칸 쓴다
   tall?: boolean
+  // "이런 지퍼 문의하기"로 문의 폼에 왔을 때 미리 골라 둘 사양(사진으로 분명한 것만, lib/inquiryForm.ts 의 선택지)
+  pick?: { q_kind?: Kind; q_slider?: Slider }
 }
+type Kind = '메탈' | '비슬론' | '나일론' | '콘실' | '방수'
+type Slider = '기본' | '로고판' | '링' | '끈' | '가죽' | '러버'
 
 export const GALLERY: GalleryItem[] = [
-  { id: 'metal-beige', photo: PHOTOS.hero, title: '베이지 테이프 · 실버 메탈', tags: ['metal'] },
-  { id: 'vislon-color', photo: PHOTOS.vislon, title: '컬러 비슬론', tags: ['vislon'] },
-  { id: 'pullers', photo: PHOTOS.pullersAssorted, title: '러버 손잡이 · 메탈 슬라이더', tags: ['parts'] },
-  { id: 'metal-vislon', photo: PHOTOS.metalVislonTapes, title: '메탈 · 비슬론 · 건메탈 슬라이더', tags: ['metal', 'vislon'], tall: true },
-  { id: 'nylon', photo: PHOTOS.nylon, title: '나일론 코일', tags: ['nylon'] },
-  { id: 'water', photo: PHOTOS.waterproof, title: '방수 지퍼', tags: ['nylon'] },
-  { id: 'metal-antique', photo: PHOTOS.metal, title: '앤틱 브라스 메탈', tags: ['metal'] },
+  { id: 'metal-beige', photo: PHOTOS.hero, title: '베이지 테이프 · 실버 메탈', tags: ['metal'], pick: { q_kind: '메탈', q_slider: '기본' } },
+  { id: 'vislon-color', photo: PHOTOS.vislon, title: '컬러 비슬론', tags: ['vislon'], pick: { q_kind: '비슬론' } },
+  { id: 'pullers', photo: PHOTOS.pullersAssorted, title: '러버 손잡이 · 메탈 슬라이더', tags: ['parts'], pick: { q_slider: '러버' } },
+  { id: 'metal-vislon', photo: PHOTOS.metalVislonTapes, title: '메탈 · 비슬론 · 건메탈 슬라이더', tags: ['metal', 'vislon'], tall: true, pick: { q_slider: '기본' } },
+  { id: 'nylon', photo: PHOTOS.nylon, title: '나일론 코일', tags: ['nylon'], pick: { q_kind: '나일론', q_slider: '기본' } },
+  { id: 'water', photo: PHOTOS.waterproof, title: '방수 지퍼', tags: ['nylon'], pick: { q_kind: '방수' } },
+  { id: 'metal-antique', photo: PHOTOS.metal, title: '앤틱 브라스 메탈', tags: ['metal'], pick: { q_kind: '메탈', q_slider: '기본' } },
   { id: 'print', photo: PHOTOS.tapePrint, title: '테이프 로고 인쇄', tags: ['parts'] },
-  { id: 'conceal', photo: PHOTOS.conceal, title: '콘실 지퍼', tags: ['nylon'] },
-  { id: 'metal-black-set', photo: PHOTOS.metalBlackSet, title: '검정 테이프 메탈 모음', tags: ['metal'] },
-  { id: 'sliders', photo: PHOTOS.sliders, title: '슬라이더 마감', tags: ['parts'] },
-  { id: 'vislon-water', photo: PHOTOS.vislonWaterproof, title: '방수 비슬론', tags: ['vislon'] },
-  { id: 'metal-tapes', photo: PHOTOS.metalTapes, title: '실버 · 코퍼 메탈', tags: ['metal'] },
-  { id: 'leather', photo: PHOTOS.pullerLeather, title: '가죽 손잡이', tags: ['parts'] },
-  { id: 'metal-bronze', photo: PHOTOS.metalGrayBronze, title: '회색 테이프 · 브론즈 메탈', tags: ['metal'] },
-  { id: 'rubber', photo: PHOTOS.pullerRubber, title: '러버 손잡이', tags: ['parts'] },
-  { id: 'coil-logo', photo: PHOTOS.coilBlackLogo, title: '검정 코일 · 로고 손잡이', tags: ['nylon'] },
-  { id: 'metal-silver', photo: PHOTOS.metalBlackSilver, title: '검정 테이프 · 실버 메탈', tags: ['metal'] },
-  { id: 'cord', photo: PHOTOS.pullerCord, title: '끈 손잡이', tags: ['parts'] },
+  { id: 'conceal', photo: PHOTOS.conceal, title: '콘실 지퍼', tags: ['nylon'], pick: { q_kind: '콘실' } },
+  { id: 'metal-black-set', photo: PHOTOS.metalBlackSet, title: '검정 테이프 메탈 모음', tags: ['metal'], pick: { q_kind: '메탈', q_slider: '기본' } },
+  { id: 'sliders', photo: PHOTOS.sliders, title: '슬라이더 마감', tags: ['parts'], pick: { q_slider: '기본' } },
+  { id: 'vislon-water', photo: PHOTOS.vislonWaterproof, title: '방수 비슬론', tags: ['vislon'], pick: { q_kind: '비슬론', q_slider: '기본' } },
+  { id: 'metal-tapes', photo: PHOTOS.metalTapes, title: '실버 · 코퍼 메탈', tags: ['metal'], pick: { q_kind: '메탈' } },
+  { id: 'leather', photo: PHOTOS.pullerLeather, title: '가죽 손잡이', tags: ['parts'], pick: { q_slider: '가죽' } },
+  { id: 'metal-bronze', photo: PHOTOS.metalGrayBronze, title: '회색 테이프 · 브론즈 메탈', tags: ['metal'], pick: { q_kind: '메탈' } },
+  { id: 'rubber', photo: PHOTOS.pullerRubber, title: '러버 손잡이', tags: ['parts'], pick: { q_slider: '러버' } },
+  { id: 'coil-logo', photo: PHOTOS.coilBlackLogo, title: '검정 코일 · 로고 손잡이', tags: ['nylon'], pick: { q_kind: '나일론', q_slider: '로고판' } },
+  { id: 'metal-silver', photo: PHOTOS.metalBlackSilver, title: '검정 테이프 · 실버 메탈', tags: ['metal'], pick: { q_kind: '메탈', q_slider: '기본' } },
+  { id: 'cord', photo: PHOTOS.pullerCord, title: '끈 손잡이', tags: ['parts'], pick: { q_slider: '끈' } },
 ]
 
 export const tagLabel = (id: GalleryTag) => GALLERY_TAGS.find((t) => t.id === id)?.label ?? id

@@ -3463,23 +3463,6 @@ select {
   line-height: 1.35;
   color: #fff;
 }
-.refp__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.3rem;
-  padding: 0;
-  list-style: none;
-}
-.refp__tag {
-  padding: 0.12rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.22);
-  border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  line-height: 1.5;
-  color: rgb(255 255 255 / 0.85);
-}
 .refp__x {
   align-self: start;
   display: grid;
