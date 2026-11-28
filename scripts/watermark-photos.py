@@ -27,6 +27,7 @@ SRC = Path(sys.argv[1])
 FONTS = Path(sys.argv[2])
 LOGO = Image.open(ROOT / 'scripts' / 'qr-logo.png').convert('RGBA')
 TITLE = '대양ING'
+TAGLINE = '지퍼, 의류 부자재 제조업체'  # "대양ING" 위의 작은 부가 글씨(무엇을 하는 회사인지)
 URL = 'daeyanging.com'
 NAVY = (38, 54, 122)
 
@@ -56,7 +57,7 @@ REF = {
 # 모든 사진을 긴 변 1280px 로 맞추고(1920px 로 키워 둔 3장 포함), 글씨 · QR 은 사진과 상관없이 같은 px 로 고정한다
 # — 넘겨 볼 때 크기가 달라 보이지 않게. 값은 사진 대부분(1280×853)에 쓰던 크기.
 LONG_SIDE = 1280
-VEIL, TEXT_ALPHA = 0.10, 0.62  # 가운데 워터마크(샘플 B): 막 10%, 글씨 불투명도 62%
+VEIL, TEXT_ALPHA = 0.10, 0.70  # 가운데 워터마크: 막 10%, 글씨 불투명도 70%
 TITLE_PX = 64  # 가운데 "대양ING"(주소는 이것의 0.34 ≈ 22px)
 QR_PX, QR_MARGIN = 154, 26  # 왼쪽 아래 QR 카드 크기 · 가장자리 여백
 MARK_PX, MARK_MARGIN = 24, 23  # 자세히 보기용 오른쪽 아래 표시의 글씨 · 여백
@@ -79,20 +80,23 @@ def width(draw, text, f, tracking=0.0):
 
 
 def centre_mark(im: Image.Image) -> Image.Image:
-    """아주 연한 막 + 가운데 반투명 "대양ING / daeyanging.com"(밝은 사진에서도 읽히게 옅은 그림자)."""
+    """아주 연한 막 + 가운데 반투명 "지퍼, 의류 부자재 제조업체 / 대양ING / daeyanging.com"(옅은 그림자로 밝은 사진에서도)."""
     W, H = im.size
     out = Image.alpha_composite(im.convert('RGBA'), Image.new('RGBA', (W, H), (12, 14, 18, round(255 * VEIL))))
     ts = TITLE_PX
-    ft, fu = font('ExtraBold', ts), font('SemiBold', ts * 0.34)
+    ft, fu, fg = font('ExtraBold', ts), font('SemiBold', ts * 0.34), font('Bold', ts * 0.3)
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    tb, ub = d.textbbox((0, 0), TITLE, font=ft), d.textbbox((0, 0), URL, font=fu)
-    th, uh = tb[3] - tb[1], ub[3] - ub[1]
+    tb, ub, gb = d.textbbox((0, 0), TITLE, font=ft), d.textbbox((0, 0), URL, font=fu), d.textbbox((0, 0), TAGLINE, font=fg)
+    th, uh, gh = tb[3] - tb[1], ub[3] - ub[1], gb[3] - gb[1]
     gap = ts * 0.26
-    top = (H - (th + gap + uh)) / 2
+    gap_top = ts * 0.24
+    top = (H - (gh + gap_top + th + gap + uh)) / 2
     a = round(255 * TEXT_ALPHA)
-    spaced(d, ((W - width(d, TITLE, ft, -0.01)) / 2, top - tb[1]), TITLE, ft, (255, 255, 255, a), -0.01)
-    spaced(d, ((W - width(d, URL, fu, 0.06)) / 2, top + th + gap - ub[1]), URL, fu, (255, 255, 255, a), 0.06)
+    spaced(d, ((W - width(d, TAGLINE, fg, 0.04)) / 2, top - gb[1]), TAGLINE, fg, (255, 255, 255, a), 0.04)
+    y = top + gh + gap_top
+    spaced(d, ((W - width(d, TITLE, ft, -0.01)) / 2, y - tb[1]), TITLE, ft, (255, 255, 255, a), -0.01)
+    spaced(d, ((W - width(d, URL, fu, 0.06)) / 2, y + th + gap - ub[1]), URL, fu, (255, 255, 255, a), 0.06)
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sh.putalpha(layer.getchannel('A').point(lambda v: v * 0.35).filter(ImageFilter.GaussianBlur(ts * 0.08)))
     return Image.alpha_composite(Image.alpha_composite(out, sh), layer)
