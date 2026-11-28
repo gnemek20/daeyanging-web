@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 import segno
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = Path(sys.argv[1])
@@ -57,7 +57,10 @@ REF = {
 # 모든 사진을 긴 변 1280px 로 맞추고(1920px 로 키워 둔 3장 포함), 글씨 · QR 은 사진과 상관없이 같은 px 로 고정한다
 # — 넘겨 볼 때 크기가 달라 보이지 않게. 값은 사진 대부분(1280×853)에 쓰던 크기.
 LONG_SIDE = 1280
-VEIL, TEXT_ALPHA = 0.10, 0.70  # 가운데 워터마크: 막 10%, 글씨 불투명도 70%
+VEIL = 0.10  # 가운데 워터마크 뒤 막 10%
+# 글씨 불투명도는 사진마다 65~75%: 글자 뒤가 깔끔하면 옅게, 검은 지퍼가 겹겹이 깔리는 등 복잡하거나 밝으면 진하게
+# (text_alpha). 깔끔한 사진(예: metal-antique)이 약 70%가 되도록 맞춘 값.
+ALPHA_MIN, ALPHA_MAX = 0.65, 0.75
 TITLE_PX = 64  # 가운데 "대양ING"(주소는 이것의 0.34 ≈ 22px)
 QR_PX, QR_MARGIN = 154, 26  # 왼쪽 아래 QR 카드 크기 · 가장자리 여백
 MARK_PX, MARK_MARGIN = 24, 23  # 자세히 보기용 오른쪽 아래 표시의 글씨 · 여백
@@ -79,8 +82,21 @@ def width(draw, text, f, tracking=0.0):
     return sum(draw.textlength(ch, font=f) for ch in text) + f.size * tracking * (len(text) - 1)
 
 
+def text_alpha(bg: Image.Image, glyphs: Image.Image) -> float:
+    """글자 바로 뒤(글자 자리를 조금 넓힌 곳)의 배경을 재서 글씨 불투명도를 ALPHA_MIN~ALPHA_MAX 로 정한다.
+    - 복잡함: 테두리(명암이 바뀌는 곳) 평균. 검은 지퍼 · 이빨이 겹겹이 깔리면 크다(15 → 옅게, 60 → 가장 진하게)
+    - 밝기: 흰 글씨는 밝은 배경에서 덜 보인다(평균 밝기 100 → 0, 180 → 최대의 70%)"""
+    area = glyphs.filter(ImageFilter.MaxFilter(9)).point(lambda v: 255 if v > 0 else 0)
+    lum = bg.convert('L')
+    edge = ImageStat.Stat(lum.filter(ImageFilter.FIND_EDGES), area).mean[0]
+    bright = ImageStat.Stat(lum, area).mean[0]
+    clip = lambda v: max(0.0, min(1.0, v))
+    score = max(clip((edge - 15) / 45), 0.7 * clip((bright - 100) / 80))
+    return ALPHA_MIN + (ALPHA_MAX - ALPHA_MIN) * score
+
+
 def centre_mark(im: Image.Image) -> Image.Image:
-    """아주 연한 막 + 가운데 반투명 "지퍼, 의류 부자재 제조업체 / 대양ING / daeyanging.com"(옅은 그림자로 밝은 사진에서도)."""
+    """아주 연한 막 + 가운데 반투명 "지퍼, 의류 부자재 제조 / 대양ING / daeyanging.com"(옅은 그림자로 밝은 사진에서도)."""
     W, H = im.size
     out = Image.alpha_composite(im.convert('RGBA'), Image.new('RGBA', (W, H), (12, 14, 18, round(255 * VEIL))))
     ts = TITLE_PX
@@ -92,11 +108,18 @@ def centre_mark(im: Image.Image) -> Image.Image:
     gap = ts * 0.26
     gap_top = ts * 0.24
     top = (H - (gh + gap_top + th + gap + uh)) / 2
-    a = round(255 * TEXT_ALPHA)
-    spaced(d, ((W - width(d, TAGLINE, fg, 0.04)) / 2, top - gb[1]), TAGLINE, fg, (255, 255, 255, a), 0.04)
     y = top + gh + gap_top
-    spaced(d, ((W - width(d, TITLE, ft, -0.01)) / 2, y - tb[1]), TITLE, ft, (255, 255, 255, a), -0.01)
-    spaced(d, ((W - width(d, URL, fu, 0.06)) / 2, y + th + gap - ub[1]), URL, fu, (255, 255, 255, a), 0.06)
+
+    def write(dr, a):
+        spaced(dr, ((W - width(dr, TAGLINE, fg, 0.04)) / 2, top - gb[1]), TAGLINE, fg, (255, 255, 255, a), 0.04)
+        spaced(dr, ((W - width(dr, TITLE, ft, -0.01)) / 2, y - tb[1]), TITLE, ft, (255, 255, 255, a), -0.01)
+        spaced(dr, ((W - width(dr, URL, fu, 0.06)) / 2, y + th + gap - ub[1]), URL, fu, (255, 255, 255, a), 0.06)
+
+    write(d, 255)  # 먼저 글자 자리만 그려 뒤 배경을 잰다
+    a = round(255 * text_alpha(out, layer.getchannel('A')))
+    centre_mark.alpha = a / 255  # 실행 기록용
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    write(ImageDraw.Draw(layer), a)
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sh.putalpha(layer.getchannel('A').point(lambda v: v * 0.35).filter(ImageFilter.GaussianBlur(ts * 0.08)))
     return Image.alpha_composite(Image.alpha_composite(out, sh), layer)
@@ -247,7 +270,7 @@ def main() -> None:
         w, h = listed.size
         save(listed.resize((640, round(640 * h / w)), Image.LANCZOS), small / f.name, 86)  # 늘 폭 640
         save(corner(im), site / f.name, 90)
-        print(f.name, im.size, REF[f.name])
+        print(f.name, im.size, REF[f.name], f'글씨 {centre_mark.alpha:.0%}')
 
 
 if __name__ == '__main__':
