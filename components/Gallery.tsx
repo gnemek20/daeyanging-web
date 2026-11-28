@@ -14,21 +14,28 @@ import { GALLERY, GALLERY_TAGS, tagLabel, type GalleryTag } from '@/lib/gallery'
 //   사진만 모으므로, 이미지 검색에 걸리는 것은 이 사진들이다.
 // - 크게 보기: 깨끗한 사진(오른쪽 아래 작은 표시). 눌러야 열려 검색이 모으지 않고, 주소도 robots.txt 로 막혀 있다.
 //   서버에서 다시 변환하지 않고(unoptimized) 미리 만든 파일을 바로 받으며, 앞뒤 사진을 미리 받아 두어 넘김이 바로 된다.
+//   넘길 때는 같은 <img> 의 주소만 바꾸고, 다음 사진이 그릴 준비(decode)가 된 뒤에 바꿔 끼운다 — 사진을 새로 만들면
+//   다 받기 전까지 흐린 미리보기(회색 틀)가 잠깐 비치기 때문.
 
 type Filter = 'all' | GalleryTag
 
 // "이런 지퍼 문의하기": 상담 문의 폼에 이 사진이 참고 제품으로 붙는다(components/ContactForm.tsx)
 const askHref = (id: string) => `/contact?ref=${encodeURIComponent(id)}`
 
-// 크게 보기 사진을 미리 받아 둔다(한 번 받은 주소는 다시 받지 않는다)
-const warmed = new Set<string>()
+// 크게 보기 사진을 미리 받아 그릴 준비까지 해 둔다(한 번 받은 주소는 다시 받지 않는다). 준비가 끝나면 풀리는 약속을 돌려준다
+const warmed = new Map<string, Promise<void>>()
 const warm = (src: string) => {
-  if (warmed.has(src)) return
-  warmed.add(src)
-  const img = new window.Image()
-  img.decoding = 'async'
-  img.src = src
+  let ready = warmed.get(src)
+  if (!ready) {
+    const img = new window.Image()
+    img.src = src
+    ready = img.decode().catch(() => {})
+    warmed.set(src, ready)
+  }
+  return ready
 }
+// 준비를 기다리되 너무 오래(네트워크가 느릴 때) 붙잡지는 않는다
+const readyOrSoon = (src: string) => Promise.race([warm(src), new Promise<void>((r) => setTimeout(r, 400))])
 
 const Gallery = () => {
   const [filter, setFilter] = useState<Filter>('all')
@@ -37,6 +44,7 @@ const Gallery = () => {
   const closeBtn = useRef<HTMLButtonElement>(null)
   const swipe = useRef<number | null>(null)
   const byPointer = useRef(false) // 마우스·손가락으로 열었는지(닫을 때 사진에 초점 테두리를 남기지 않게)
+  const target = useRef(0) // 넘기기로 한 사진(준비를 기다리는 동안 여러 번 눌러도 차례대로 넘어가게)
 
   const items = filter === 'all' ? GALLERY : GALLERY.filter((g) => g.tags.includes(filter))
   const cur = items[Math.min(open, items.length - 1)]
@@ -45,13 +53,17 @@ const Gallery = () => {
     for (const d of [1, -1, 2, -2]) warm(items[(i + d + items.length) % items.length].photo.src.src)
   }
   const go = (d: number) => {
-    const next = (Math.min(open, items.length - 1) + d + items.length) % items.length
-    setOpen(next)
+    const next = (Math.min(target.current, items.length - 1) + d + items.length) % items.length
+    target.current = next
     warmAround(next)
+    readyOrSoon(items[next].photo.src.src).then(() => {
+      if (target.current === next) setOpen(next)
+    })
   }
 
   const show = (i: number, e?: React.MouseEvent) => {
     byPointer.current = (e?.detail ?? 0) > 0 // 키보드(Enter·Space)로 누르면 0
+    target.current = i
     setOpen(i)
     warm(items[i].photo.src.src)
     warmAround(i)
@@ -80,6 +92,7 @@ const Gallery = () => {
                 onChange={() => {
                   setFilter(t)
                   setOpen(0)
+                  target.current = 0
                 }}
               />
               {t === 'all' ? '전체' : tagLabel(t)}
@@ -151,14 +164,7 @@ const Gallery = () => {
         {cur && (
           <figure className="gal__fig">
             <div className="gal__stage" onClick={(e) => e.target === e.currentTarget && dlg.current?.close()}>
-              <Image
-                key={cur.id}
-                src={cur.photo.src}
-                alt={cur.photo.alt}
-                unoptimized
-                placeholder="blur"
-                className="gal__big"
-              />
+              <Image src={cur.photo.src} alt={cur.photo.alt} unoptimized className="gal__big" />
             </div>
             <figcaption className="gal__info">
               <p className="gal__count" aria-live="polite">
