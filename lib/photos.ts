@@ -1,8 +1,9 @@
 // 회사가 직접 촬영한 제품 사진. 같은 사진이 두 벌 있다(scripts/watermark-photos.py 가 만든다):
-//   assets/photos/<이름>.jpg  사이트 화면용 — 깨끗한 사진 + 오른쪽 아래 작은 "대양ING · daeyanging.com".
+//   assets/photos/<이름>.jpg  자세히 보기 · 가이드 화면용 — 깨끗한 사진 + 오른쪽 아래 작은 "대양ING · daeyanging.com".
 //                             정적 import 라 /_next/… 주소로만 실리고, 그 주소는 robots.txt 로 검색에서 뺀다.
-//   public/images/<이름>.jpg  검색엔진·외부 공유용(pub) — 연한 막 + 가운데 큰 "대양ING / daeyanging.com".
-//                             사이트맵과 구조화 데이터에 이 주소를 올려, 검색에 걸리는 사진은 이것만 되게 한다.
+//   public/images/<이름>.jpg  제품 목록 · 검색용(pub, 640px 판은 /images/640/) — 아주 연한 막 + 가운데 반투명
+//                             "대양ING / daeyanging.com" + 왼쪽 아래 QR(→ 그 제품 문의). 제품 목록 칸에 이 파일을 그대로
+//                             싣고(고정 주소) 사이트맵 · 구조화 데이터에도 올린다 — 이미지 검색에 걸리는 사진은 이것뿐이다.
 // 깨끗한 원본(워터마크 없음)은 저장소에 두지 않는다(비공개 저장소 daeyanging-legacy 의 site-photos-original/).
 // 정적 import 라서 빌드 때 크기와 흐린 미리보기(blurDataURL)가 자동으로 만들어지고,
 // next/image 가 화면 폭에 맞는 크기·AVIF/WebP 로 바꿔 내려준다(next.config.ts 의 images).

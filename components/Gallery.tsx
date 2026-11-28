@@ -4,16 +4,31 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { GALLERY, GALLERY_TAGS, tagLabel, type GalleryTag } from '@/lib/gallery'
-import { PHOTO_QUALITY } from '@/lib/photos'
 
 // 제품 화면의 사진 갤러리: 종류별로 걸러 보고, 누르면 크게(앞뒤 넘기기 · 화살표 키 · 밀어 넘기기).
 // 마우스가 있는 화면에서는 사진에 올리면 연한 막과 함께 "이런 지퍼 문의하기 · 자세히 보기"가 뜬다.
 // 크게 보기는 <dialog> 의 모달이라 Esc 로 닫히고, 닫으면 누른 사진으로 초점이 돌아간다.
+//
+// 사진 두 벌(lib/photos.ts):
+// - 목록 칸: 검색용 사진(연한 워터마크 + QR)을 고정 주소(/images/…) 그대로 싣는다. Google 은 페이지에 처음부터 있는
+//   사진만 모으므로, 이미지 검색에 걸리는 것은 이 사진들이다.
+// - 크게 보기: 깨끗한 사진(오른쪽 아래 작은 표시). 눌러야 열려 검색이 모으지 않고, 주소도 robots.txt 로 막혀 있다.
+//   서버에서 다시 변환하지 않고(unoptimized) 미리 만든 파일을 바로 받으며, 앞뒤 사진을 미리 받아 두어 넘김이 바로 된다.
 
 type Filter = 'all' | GalleryTag
 
 // "이런 지퍼 문의하기": 상담 문의 폼에 이 사진이 참고 제품으로 붙는다(components/ContactForm.tsx)
 const askHref = (id: string) => `/contact?ref=${encodeURIComponent(id)}`
+
+// 크게 보기 사진을 미리 받아 둔다(한 번 받은 주소는 다시 받지 않는다)
+const warmed = new Set<string>()
+const warm = (src: string) => {
+  if (warmed.has(src)) return
+  warmed.add(src)
+  const img = new window.Image()
+  img.decoding = 'async'
+  img.src = src
+}
 
 const Gallery = () => {
   const [filter, setFilter] = useState<Filter>('all')
@@ -25,11 +40,21 @@ const Gallery = () => {
 
   const items = filter === 'all' ? GALLERY : GALLERY.filter((g) => g.tags.includes(filter))
   const cur = items[Math.min(open, items.length - 1)]
-  const go = (d: number) => setOpen((i) => (i + d + items.length) % items.length)
+  // 지금 사진 앞뒤 두 장씩 미리
+  const warmAround = (i: number) => {
+    for (const d of [1, -1, 2, -2]) warm(items[(i + d + items.length) % items.length].photo.src.src)
+  }
+  const go = (d: number) => {
+    const next = (Math.min(open, items.length - 1) + d + items.length) % items.length
+    setOpen(next)
+    warmAround(next)
+  }
 
   const show = (i: number, e?: React.MouseEvent) => {
     byPointer.current = (e?.detail ?? 0) > 0 // 키보드(Enter·Space)로 누르면 0
     setOpen(i)
+    warm(items[i].photo.src.src)
+    warmAround(i)
     dlg.current?.showModal()
     // 처음 초점은 닫기 단추(맨 앞 링크 '문의하기'에 초점 테두리가 생기지 않게)
     closeBtn.current?.focus()
@@ -65,14 +90,18 @@ const Gallery = () => {
         <ul className="gal__grid">
           {items.map((g, i) => (
             <li key={g.id} className="gal__item" data-tall={g.tall || undefined}>
-              <div className="gal__tile">
-                <Image
-                  src={g.photo.src}
-                  alt={g.photo.alt}
-                  fill
+              <div className="gal__tile" onPointerEnter={() => warm(g.photo.src.src)}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- 검색용 사진은 변환 없이 고정 주소 그대로(이미지 검색 색인용) */}
+                <img
+                  src={g.photo.pub}
+                  srcSet={`${g.photo.pub.replace('/images/', '/images/640/')} 640w, ${g.photo.pub} ${g.photo.src.width}w`}
                   sizes="(max-width: 640px) 50vw, (max-width: 1000px) 33vw, 340px"
-                  quality={PHOTO_QUALITY}
-                  placeholder="blur"
+                  alt={g.photo.alt}
+                  width={g.photo.src.width}
+                  height={g.photo.src.height}
+                  loading={i < 8 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  style={{ backgroundImage: `url(${g.photo.src.blurDataURL})` }}
                 />
                 <span className="gal__cap" aria-hidden="true">
                   {g.title}
@@ -126,8 +155,7 @@ const Gallery = () => {
                 key={cur.id}
                 src={cur.photo.src}
                 alt={cur.photo.alt}
-                sizes="(max-width: 1280px) 100vw, 1280px"
-                quality={PHOTO_QUALITY}
+                unoptimized
                 placeholder="blur"
                 className="gal__big"
               />

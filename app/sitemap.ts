@@ -8,7 +8,8 @@ const UPDATED = new Date('2026-11-15')
 
 // 이미지 사이트맵: 검색에 올릴 제품 사진은 큰 워터마크를 넣은 공개 사진(/images/…)뿐이다(lib/photos.ts)
 const PHOTO_URLS = [...new Set(Object.values(PHOTOS).map((p) => `${SITE.url}${p.pub}`))]
-const PHOTO_PAGES = new Set(['/products', '/handbook'])
+// 검색용 사진이 실제로 놓인 페이지만(제품 목록). 가이드의 사진은 깨끗한 화면용이라 검색에서 막는다
+const PHOTO_PAGES = new Set(['/products'])
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

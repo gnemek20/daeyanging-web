@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   redirects: async () => [
     { source: '/company', destination: '/', permanent: true },
     { source: '/design', destination: '/handbook', permanent: true },
+    // 제품 사진(검색용)의 QR: daeyanging.com/q/<사진 id> → 그 제품이 참고 제품으로 붙은 문의 폼
+    { source: '/q/:id', destination: '/contact?ref=:id', permanent: false },
   ],
   experimental: {
     // next 업그레이드 안내: 보안 수정만 권하게

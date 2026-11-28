@@ -21,6 +21,7 @@ const galleryLd = {
   associatedMedia: GALLERY.map((g) => ({
     '@type': 'ImageObject',
     contentUrl: `${SITE.url}${g.photo.pub}`,
+    thumbnailUrl: `${SITE.url}${g.photo.pub.replace('/images/', '/images/640/')}`,
     name: g.title,
     description: g.photo.alt,
     creator: { '@type': 'Organization', name: SITE.name, url: SITE.url },
