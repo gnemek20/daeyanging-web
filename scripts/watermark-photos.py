@@ -27,7 +27,7 @@ SRC = Path(sys.argv[1])
 FONTS = Path(sys.argv[2])
 LOGO = Image.open(ROOT / 'scripts' / 'qr-logo.png').convert('RGBA')
 TITLE = '대양ING'
-TAGLINE = '지퍼, 의류 부자재 제조업체'  # "대양ING" 위의 작은 부가 글씨(무엇을 하는 회사인지)
+TAGLINE = '지퍼, 의류 부자재 제조'  # "대양ING" 위의 작은 부가 글씨(무엇을 하는 회사인지)
 URL = 'daeyanging.com'
 NAVY = (38, 54, 122)
 
