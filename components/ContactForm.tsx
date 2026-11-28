@@ -102,9 +102,13 @@ const RefCard = ({ item, onRemove }: { item: GalleryItem; onRemove: () => void }
     <div className="refp__body">
       <p className="refp__k">참고 제품</p>
       <p className="refp__t">{item.title}</p>
-      <p className="refp__s">
-        <span className="refp__tag">{item.tags.map(tagLabel).join(' · ')}</span>이 지퍼를 바탕으로 문의합니다. 사진이 첨부 파일로 함께 보내집니다.
-      </p>
+      <ul className="refp__tags" aria-label="종류">
+        {item.tags.map((t) => (
+          <li key={t} className="refp__tag">
+            {tagLabel(t)}
+          </li>
+        ))}
+      </ul>
     </div>
     <button type="button" className="refp__x" onClick={onRemove} aria-label="참고 제품 빼기">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">

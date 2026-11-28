@@ -3463,19 +3463,22 @@ select {
   line-height: 1.35;
   color: #fff;
 }
-.refp__s {
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: rgb(255 255 255 / 0.75);
+.refp__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  padding: 0;
+  list-style: none;
 }
 .refp__tag {
-  display: inline-block;
-  margin-right: 0.45rem;
-  padding: 0.05rem 0.5rem;
+  padding: 0.12rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.22);
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.14);
-  color: #fff;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.85);
 }
 .refp__x {
   align-self: start;
