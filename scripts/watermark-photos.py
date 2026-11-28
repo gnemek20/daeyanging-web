@@ -53,9 +53,13 @@ REF = {
     'puller-cord.jpg': 'cord',
 }
 
-# 가운데 워터마크(샘플 B): 막 10%, 글씨 사진 폭(가로 사진 기준)의 5%, 글씨 불투명도 62%
-VEIL, TEXT_SIZE, TEXT_ALPHA = 0.10, 0.050, 0.62
-QR_WIDTH = 0.12  # QR 카드 폭: 사진 폭(긴 변)의 12%
+# 모든 사진을 긴 변 1280px 로 맞추고(1920px 로 키워 둔 3장 포함), 글씨 · QR 은 사진과 상관없이 같은 px 로 고정한다
+# — 넘겨 볼 때 크기가 달라 보이지 않게. 값은 사진 대부분(1280×853)에 쓰던 크기.
+LONG_SIDE = 1280
+VEIL, TEXT_ALPHA = 0.10, 0.62  # 가운데 워터마크(샘플 B): 막 10%, 글씨 불투명도 62%
+TITLE_PX = 64  # 가운데 "대양ING"(주소는 이것의 0.34 ≈ 22px)
+QR_PX, QR_MARGIN = 154, 26  # 왼쪽 아래 QR 카드 크기 · 가장자리 여백
+MARK_PX, MARK_MARGIN = 24, 23  # 자세히 보기용 오른쪽 아래 표시의 글씨 · 여백
 
 
 def font(weight: str, size: float) -> ImageFont.FreeTypeFont:
@@ -78,7 +82,7 @@ def centre_mark(im: Image.Image) -> Image.Image:
     """아주 연한 막 + 가운데 반투명 "대양ING / daeyanging.com"(밝은 사진에서도 읽히게 옅은 그림자)."""
     W, H = im.size
     out = Image.alpha_composite(im.convert('RGBA'), Image.new('RGBA', (W, H), (12, 14, 18, round(255 * VEIL))))
-    ts = max(W, H * 1.5) * TEXT_SIZE
+    ts = TITLE_PX
     ft, fu = font('ExtraBold', ts), font('SemiBold', ts * 0.34)
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -140,8 +144,7 @@ def qr_layer(url: str, px: int) -> Image.Image:
 def with_qr(im: Image.Image, url: str) -> Image.Image:
     """왼쪽 아래에 QR: 뒤 사진을 흐리게 비추는 반투명 흰 유리 카드 위에."""
     W, H = im.size
-    px = round(max(W, H) * QR_WIDTH)
-    m = round(max(W, H) * 0.02)
+    px, m = QR_PX, QR_MARGIN
     box = (m, H - m - px, m + px, H - m)
     r = round(px * 0.11)
     round_mask = Image.new('L', (px, px), 0)
@@ -165,7 +168,7 @@ def corner(im: Image.Image) -> Image.Image:
     """자세히 보기용: 오른쪽 아래 작은 표시(반투명 검정 알약 + 흰 글씨)."""
     W, H = im.size
     base = im.convert('RGBA')
-    s = max(W, H) * 0.0185  # 1280px 기준 약 24px
+    s = MARK_PX
     ft = font('ExtraBold', s)
     fu = font('SemiBold', s * 0.74)
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
@@ -177,7 +180,7 @@ def corner(im: Image.Image) -> Image.Image:
     padx, pady = s * 0.75, s * 0.42
     h = (t_box[3] - t_box[1]) + pady * 2
     w = tw + sep * 2 + uw + padx * 2
-    m = max(W, H) * 0.018
+    m = MARK_MARGIN
     x1, y1 = W - m, H - m
     x0, y0 = x1 - w, y1 - h
     d.rounded_rectangle((x0, y0, x1, y1), radius=h / 2, fill=(10, 12, 16, 120))
@@ -232,6 +235,9 @@ def main() -> None:
         raise SystemExit(f'원본 사진이 없습니다: {SRC}')
     for f in files:
         im = Image.open(f).convert('RGB')
+        if max(im.size) != LONG_SIDE:
+            k = LONG_SIDE / max(im.size)
+            im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
         listed = with_qr(centre_mark(im), f'https://daeyanging.com/q/{REF[f.name]}')
         save(listed, pub / f.name, 88)
         w, h = listed.size
